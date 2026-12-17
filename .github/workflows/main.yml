@@ -14,11 +14,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Find the Gradle project folder
+      - name: Find the project (unzips an uploaded zip if needed)
         id: p
         run: |
-          G=$(find . -maxdepth 3 -name gradlew -not -path "./.git/*" | head -1)
-          if [ -z "$G" ]; then echo "gradlew not found in the repository"; ls -R | head -50; exit 1; fi
+          G=$(find . -maxdepth 3 -name gradlew -not -path "./.git/*" -not -path "./_proj/*" | head -1)
+          if [ -z "$G" ]; then
+            Z=$(find . -maxdepth 1 -name "*.zip" | sort -V | tail -1)
+            if [ -z "$Z" ]; then echo "No gradlew and no .zip found in the repository. Files:"; ls -la; exit 1; fi
+            echo "Unzipping: $Z"
+            mkdir -p _proj
+            unzip -q "$Z" -d _proj
+            G=$(find _proj -maxdepth 3 -name gradlew | head -1)
+            if [ -z "$G" ]; then echo "gradlew not found inside $Z"; exit 1; fi
+          fi
           D=$(dirname "$G")
           echo "dir=$D" >> "$GITHUB_OUTPUT"
           chmod +x "$G"
