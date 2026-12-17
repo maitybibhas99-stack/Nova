@@ -34,7 +34,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         working-directory: ${{ steps.p.outputs.dir }}
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+      - name: Show only the build errors
+        if: failure()
+        run: |
+          grep -E "^e: |What went wrong|Execution failed|error:|Unresolved|Duplicate|AAPT" -A2 build.log | head -80 > errors.txt || true
+          { echo "### Build errors"; echo '```'; cat errors.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "=========== BUILD ERRORS ==========="; cat errors.txt
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: build.log
       - uses: actions/upload-artifact@v4
         with:
           name: LivingCompanion-debug-apk
